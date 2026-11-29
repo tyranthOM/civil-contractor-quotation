@@ -53,6 +53,9 @@ imgPreload.onload = () => {
     console.log('Logo canvas conversion error:', e);
   }
 };
+
+// Profile storage
+let contractorProfile = {
   name: 'Shree Interior Civil Contractor',
   phone: '8976676184',
   address: 'Mumbai, Maharashtra',
