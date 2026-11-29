@@ -33,27 +33,8 @@ btnInstall?.addEventListener('click', async () => {
   }
 });
 
-// App State & Civil Presets
-const PRESET_ITEMS = [
-  { name: 'Kitchen Wall Tiles', unit: 'sq.ft', rate: 180 },
-  { name: 'Bathroom Wall Tiles', unit: 'sq.ft', rate: 180 },
-  { name: 'Toilet Wall Tiles', unit: 'sq.ft', rate: 180 },
-  { name: 'Bathroom Flooring', unit: 'ls', rate: 7500 },
-  { name: 'Toilet Flooring', unit: 'ls', rate: 3500 },
-  { name: 'Plumbing Work', unit: 'ls', rate: 30000 },
-  { name: 'Royal Paint / Colour', unit: 'ls', rate: 32000 },
-  { name: 'Bedroom Window Sliding (with mosquito net)', unit: 'sq.ft', rate: 480 },
-  { name: 'Electrical Wiring & Points', unit: 'pt', rate: 1200 },
-  { name: 'Hall Flooring Tiles', unit: 'sq.ft', rate: 200 },
-  { name: 'Kitchen Flooring Tiles', unit: 'sq.ft', rate: 200 },
-  { name: 'Passage Flooring Tiles', unit: 'sq.ft', rate: 200 },
-  { name: 'Bedroom Flooring Tiles', unit: 'sq.ft', rate: 200 },
-  { name: 'Green Marble Door Frame', unit: 'nos', rate: 4500 },
-  { name: 'POP / False Ceiling', unit: 'sq.ft', rate: 110 },
-  { name: 'Waterproofing', unit: 'sq.ft', rate: 95 },
-  { name: 'Brickwork 9 inch', unit: 'sq.ft', rate: 135 },
-  { name: 'Internal Plaster', unit: 'sq.ft', rate: 45 }
-];
+// Clear preset list - User requested no preset items
+const PRESET_ITEMS = [];
 
 // Profile storage
 let contractorProfile = {
@@ -82,11 +63,6 @@ const quoteDateInput = document.getElementById('quoteDate');
 const quoteNotesInput = document.getElementById('quoteNotes');
 const quoteTermsInput = document.getElementById('quoteTerms');
 
-const btnQuickPresets = document.getElementById('btnQuickPresets');
-const presetDrawer = document.getElementById('presetDrawer');
-const btnClosePresets = document.getElementById('btnClosePresets');
-const presetChips = document.getElementById('presetChips');
-
 const btnSendWhatsApp = document.getElementById('btnSendWhatsApp');
 const btnDownloadPDF = document.getElementById('btnDownloadPDF');
 const btnSaveLocal = document.getElementById('btnSaveLocal');
@@ -105,23 +81,40 @@ const btnSaveProfile = document.getElementById('btnSaveProfile');
 document.addEventListener('DOMContentLoaded', () => {
   loadProfile();
   initDateAndNumber();
-  renderPresetChips();
 
-  // Load sample / reference items matching user's image if first time
+  // Load saved draft if exists, else start with empty fresh rows
   const savedState = localStorage.getItem('last_draft_quote');
   if (savedState) {
     try {
-      restoreQuote(JSON.parse(savedState));
+      const parsed = JSON.parse(savedState);
+      // If old draft had sample data like "B 01 Vastu Vihar", reset to blank
+      if (parsed.clientName === 'B 01 Vastu Vihar') {
+        localStorage.removeItem('last_draft_quote');
+        initEmptyForm();
+      } else {
+        restoreQuote(parsed);
+      }
     } catch (e) {
-      loadReferenceSample();
+      initEmptyForm();
     }
   } else {
-    loadReferenceSample();
+    initEmptyForm();
   }
 
   setupEventListeners();
   calculateTotals();
 });
+
+function initEmptyForm() {
+  clientNameInput.value = '';
+  clientPhoneInput.value = '';
+  siteLocationInput.value = '';
+  itemsBody.innerHTML = '';
+  // Start with 3 clean empty rows for quick entry
+  addItemRow('', 1, 0, 'sq.ft');
+  addItemRow('', 1, 0, 'sq.ft');
+  addItemRow('', 1, 0, 'sq.ft');
+}
 
 function initDateAndNumber() {
   const today = new Date().toISOString().split('T')[0];
@@ -735,14 +728,6 @@ function setupEventListeners() {
     addItemRow('', 1, 0, 'sq.ft');
   });
 
-  btnQuickPresets.addEventListener('click', () => {
-    presetDrawer.classList.toggle('hidden');
-  });
-
-  btnClosePresets.addEventListener('click', () => {
-    presetDrawer.classList.add('hidden');
-  });
-
   discountAmountInput.addEventListener('input', () => {
     calculateTotals();
     saveDraftDebounced();
@@ -769,18 +754,12 @@ function setupEventListeners() {
   btnNew.addEventListener('click', () => {
     if (confirm('Start a new quotation? Current draft is saved.')) {
       saveToHistory();
-      clientNameInput.value = '';
-      clientPhoneInput.value = '';
-      siteLocationInput.value = '';
-      discountAmountInput.value = 0;
-      advancePaidInput.value = 0;
+      initEmptyForm();
       initDateAndNumber();
       const randomNum = Math.floor(1000 + Math.random() * 9000);
       quoteNumberInput.value = `QT-${randomNum}`;
-      itemsBody.innerHTML = '';
-      addItemRow('', 1, 0, 'sq.ft');
       calculateTotals();
-      showToast('New quotation created');
+      showToast('New blank quotation created');
     }
   });
 
