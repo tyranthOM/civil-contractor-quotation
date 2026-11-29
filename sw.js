@@ -1,10 +1,11 @@
-const CACHE_NAME = 'civil-quote-v5';
+const CACHE_NAME = 'civil-quote-v6';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './manifest.json',
+  './logo.jpg',
   './icon-192.png',
   './icon-512.png'
 ];

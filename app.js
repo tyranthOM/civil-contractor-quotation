@@ -36,8 +36,23 @@ btnInstall?.addEventListener('click', async () => {
 // Clear preset list - User requested no preset items
 const PRESET_ITEMS = [];
 
-// Profile storage
-let contractorProfile = {
+// Preload logo for PDF
+let logoBase64 = null;
+const imgPreload = new Image();
+imgPreload.crossOrigin = 'anonymous';
+imgPreload.src = 'logo.jpg';
+imgPreload.onload = () => {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = imgPreload.naturalWidth || imgPreload.width;
+    canvas.height = imgPreload.naturalHeight || imgPreload.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(imgPreload, 0, 0);
+    logoBase64 = canvas.toDataURL('image/jpeg', 0.85);
+  } catch (e) {
+    console.log('Logo canvas conversion error:', e);
+  }
+};
   name: 'Shree Interior Civil Contractor',
   phone: '8976676184',
   address: 'Mumbai, Maharashtra',
@@ -347,23 +362,34 @@ function createPDFDoc() {
   const quoteNo = quoteNumberInput.value.trim() || 'QT-101';
   const quoteDate = quoteDateInput.value;
 
-  // Header Banner
-  doc.setFillColor(25, 118, 210);
-  doc.rect(0, 0, 210, 24, 'F');
+  // Header Banner with Theme Red Matching Shree Logo (#870e19)
+  doc.setFillColor(135, 14, 25);
+  doc.rect(0, 0, 210, 28, 'F');
 
-  doc.setFontSize(16);
+  // Embed logo image if loaded
+  if (logoBase64) {
+    try {
+      doc.addImage(logoBase64, 'JPEG', 14, 3, 38, 22);
+    } catch (e) {
+      console.log('Error adding logo to PDF:', e);
+    }
+  }
+
+  doc.setFontSize(14);
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.text(contractorProfile.name.toUpperCase(), 14, 15);
+  const titleX = logoBase64 ? 56 : 14;
+  doc.text(contractorProfile.name.toUpperCase(), titleX, 15);
 
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.text('CIVIL ESTIMATE / QUOTATION', 196, 15, { align: 'right' });
+  doc.text(`+91 ${contractorProfile.phone || '8976676184'}`, titleX, 22);
 
   // Contractor details
   doc.setFontSize(9);
   doc.setTextColor(100, 100, 100);
-  let y = 30;
+  let y = 34;
   if (contractorProfile.address) {
     doc.text(contractorProfile.address, 14, y);
     y += 5;
