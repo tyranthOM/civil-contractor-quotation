@@ -94,6 +94,10 @@ const btnEditProfile = document.getElementById('btnEditProfile');
 const btnCloseProfile = document.getElementById('btnCloseProfile');
 const btnSaveProfile = document.getElementById('btnSaveProfile');
 
+const DEFAULT_TERMS = `1. Quotation valid for 30 days from date of issue.
+2. Payment System: 50% Advance with work order, 30% on Running work, and 20% on Completion (Negotiable).
+3. Any extra work or material variation beyond the agreed scope will be charged as per actuals.`;
+
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
   loadProfile();
@@ -104,12 +108,15 @@ document.addEventListener('DOMContentLoaded', () => {
   if (savedState) {
     try {
       const parsed = JSON.parse(savedState);
-      // If old draft had sample data like "B 01 Vastu Vihar", reset to blank
+      // If old draft had sample data like "B 01 Vastu Vihar" or old 15 days terms, refresh terms
       if (parsed.clientName === 'B 01 Vastu Vihar') {
         localStorage.removeItem('last_draft_quote');
         initEmptyForm();
       } else {
         restoreQuote(parsed);
+        if (!parsed.terms || parsed.terms.includes('15 days') || !parsed.terms.includes('50-30-20')) {
+          quoteTermsInput.value = DEFAULT_TERMS;
+        }
       }
     } catch (e) {
       initEmptyForm();
@@ -127,6 +134,7 @@ function initEmptyForm() {
   clientPhoneInput.value = '';
   siteLocationInput.value = '';
   discountAmountInput.value = '';
+  quoteTermsInput.value = DEFAULT_TERMS;
   itemsBody.innerHTML = '';
   // Start with 3 clean empty rows for quick entry without default numbers
   addItemRow('', '', '', 'sq.ft');
