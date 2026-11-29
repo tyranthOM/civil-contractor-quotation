@@ -119,20 +119,12 @@
         </div>
         <div class="summary-line inline-discount">
           <label for="discountAmount">Discount / Adjustment (₹)</label>
-          <input type="number" id="discountAmount" value="0" min="0" step="any">
-        </div>
-        <div class="summary-line inline-discount">
-          <label for="advancePaid">Advance / Received (₹)</label>
-          <input type="number" id="advancePaid" value="0" min="0" step="any">
+          <input type="number" id="discountAmount" placeholder="0" min="0" step="any">
         </div>
         <hr class="divider">
         <div class="summary-line total-line">
           <span class="grand-label">Grand Total</span>
           <span class="grand-value" id="grandTotalDisplay">₹ 0.00</span>
-        </div>
-        <div class="summary-line balance-line">
-          <span>Balance Due</span>
-          <span class="balance-value" id="balanceDisplay">₹ 0.00</span>
         </div>
       </div>
 
@@ -194,10 +186,6 @@
           <div class="input-floating">
             <input type="text" id="profGst" placeholder=" ">
             <label for="profGst">GSTIN / Registration (Optional)</label>
-          </div>
-          <div class="input-floating">
-            <input type="text" id="profBank" placeholder=" ">
-            <label for="profBank">UPI ID / Bank Account Details</label>
           </div>
           <button id="btnSaveProfile" class="btn-primary full-width">Save Profile</button>
         </div>

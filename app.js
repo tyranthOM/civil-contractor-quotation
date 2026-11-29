@@ -42,7 +42,7 @@ let contractorProfile = {
   phone: '8976676184',
   address: 'Mumbai, Maharashtra',
   gst: '',
-  bank: 'UPI: 8976676184@upi'
+  bank: ''
 };
 
 // DOM Elements
@@ -50,9 +50,7 @@ const itemsBody = document.getElementById('itemsBody');
 const btnAddRow = document.getElementById('btnAddRow');
 const subTotalDisplay = document.getElementById('subTotalDisplay');
 const grandTotalDisplay = document.getElementById('grandTotalDisplay');
-const balanceDisplay = document.getElementById('balanceDisplay');
 const discountAmountInput = document.getElementById('discountAmount');
-const advancePaidInput = document.getElementById('advancePaid');
 const itemCountBadge = document.getElementById('itemCountBadge');
 
 const clientNameInput = document.getElementById('clientName');
@@ -109,11 +107,12 @@ function initEmptyForm() {
   clientNameInput.value = '';
   clientPhoneInput.value = '';
   siteLocationInput.value = '';
+  discountAmountInput.value = '';
   itemsBody.innerHTML = '';
-  // Start with 3 clean empty rows for quick entry
-  addItemRow('', 1, 0, 'sq.ft');
-  addItemRow('', 1, 0, 'sq.ft');
-  addItemRow('', 1, 0, 'sq.ft');
+  // Start with 3 clean empty rows for quick entry without default numbers
+  addItemRow('', '', '', 'sq.ft');
+  addItemRow('', '', '', 'sq.ft');
+  addItemRow('', '', '', 'sq.ft');
 }
 
 function initDateAndNumber() {
@@ -137,23 +136,27 @@ function loadProfile() {
       } else {
         contractorProfile.name = 'Shree Interior Civil Contractor';
         contractorProfile.phone = '8976676184';
-        contractorProfile.bank = 'UPI: 8976676184@upi';
+        contractorProfile.bank = '';
         localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
       }
     } catch (e) {}
   } else {
     localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
   }
+  // Clear any existing bank / UPI from profile
+  contractorProfile.bank = '';
+  localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
+
   document.getElementById('displayContractorName').textContent = contractorProfile.name || 'Shree Interior Civil Contractor';
   document.getElementById('displayContractorPhone').textContent = contractorProfile.phone ? `+91 ${contractorProfile.phone}` : '';
 }
 
 function saveProfileData() {
-  contractorProfile.name = document.getElementById('profBusinessName').value.trim() || 'Civil Contractor';
-  contractorProfile.phone = document.getElementById('profPhone').value.trim();
+  contractorProfile.name = document.getElementById('profBusinessName').value.trim() || 'Shree Interior Civil Contractor';
+  contractorProfile.phone = document.getElementById('profPhone').value.trim() || '8976676184';
   contractorProfile.address = document.getElementById('profAddress').value.trim();
   contractorProfile.gst = document.getElementById('profGst').value.trim();
-  contractorProfile.bank = document.getElementById('profBank').value.trim();
+  contractorProfile.bank = '';
 
   localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
   loadProfile();
@@ -206,9 +209,12 @@ function loadReferenceSample() {
   });
 }
 
-function addItemRow(name = '', qty = 1, rate = 0, unit = 'sq.ft') {
+function addItemRow(name = '', qty = '', rate = '', unit = 'sq.ft') {
   const tr = document.createElement('tr');
   tr.className = 'item-row';
+
+  const qtyVal = (qty === 0 || qty === '0') ? '' : qty;
+  const rateVal = (rate === 0 || rate === '0') ? '' : rate;
 
   tr.innerHTML = `
     <td>
@@ -227,10 +233,10 @@ function addItemRow(name = '', qty = 1, rate = 0, unit = 'sq.ft') {
       </select>
     </td>
     <td>
-      <input type="number" class="input-num input-item-qty" step="any" min="0" value="${qty}">
+      <input type="number" class="input-num input-item-qty" placeholder="Qty" step="any" min="0" value="${qtyVal}">
     </td>
     <td>
-      <input type="number" class="input-num input-item-rate" step="any" min="0" value="${rate}">
+      <input type="number" class="input-num input-item-rate" placeholder="Rate" step="any" min="0" value="${rateVal}">
     </td>
     <td class="cell-amount">
       ₹ 0.00
@@ -297,18 +303,16 @@ function calculateTotals() {
     const rate = parseFloat(row.querySelector('.input-item-rate').value) || 0;
     const amt = qty * rate;
     subtotal += amt;
-    count++;
+    if (row.querySelector('.input-item-name').value.trim() || qty > 0 || rate > 0) {
+      count++;
+    }
   });
 
   const discount = parseFloat(discountAmountInput.value) || 0;
-  const advance = parseFloat(advancePaidInput.value) || 0;
-
   const grandTotal = Math.max(0, subtotal - discount);
-  const balance = Math.max(0, grandTotal - advance);
 
   subTotalDisplay.textContent = formatINR(subtotal);
   grandTotalDisplay.textContent = formatINR(grandTotal);
-  balanceDisplay.textContent = formatINR(balance);
   itemCountBadge.textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
 }
 
@@ -341,22 +345,26 @@ function prepareWhatsAppMessage() {
   const rows = itemsBody.querySelectorAll('tr.item-row');
   let itemsText = '';
   let subtotal = 0;
+  let validItemIndex = 1;
 
-  rows.forEach((row, index) => {
-    const name = row.querySelector('.input-item-name').value.trim() || `Item ${index + 1}`;
+  rows.forEach((row) => {
+    const name = row.querySelector('.input-item-name').value.trim();
     const unit = row.querySelector('.input-item-unit').value;
     const qty = parseFloat(row.querySelector('.input-item-qty').value) || 0;
     const rate = parseFloat(row.querySelector('.input-item-rate').value) || 0;
     const amount = qty * rate;
-    subtotal += amount;
 
-    itemsText += `${index + 1}. *${name}*\n   ${qty} ${unit} × ₹${rate} = *₹${amount.toLocaleString('en-IN')}*\n`;
+    // Skip empty rows without name and zero amount
+    if (!name && amount === 0) return;
+
+    subtotal += amount;
+    const displayName = name || `Item ${validItemIndex}`;
+    itemsText += `${validItemIndex}. *${displayName}*\n   ${qty || 1} ${unit} × ₹${rate} = *₹${amount.toLocaleString('en-IN')}*\n`;
+    validItemIndex++;
   });
 
   const discount = parseFloat(discountAmountInput.value) || 0;
-  const advance = parseFloat(advancePaidInput.value) || 0;
   const grandTotal = Math.max(0, subtotal - discount);
-  const balance = Math.max(0, grandTotal - advance);
   const notes = quoteNotesInput.value.trim();
   const terms = quoteTermsInput.value.trim();
 
@@ -370,18 +378,12 @@ function prepareWhatsAppMessage() {
   if (siteLocation) msg += `*Site:* ${siteLocation}\n`;
   msg += `------------------------------------\n`;
   msg += `*BILLED / ESTIMATED ITEMS:*\n\n`;
-  msg += itemsText;
+  msg += itemsText || `(No items entered)\n`;
   msg += `------------------------------------\n`;
   msg += `*Subtotal:* ₹${subtotal.toLocaleString('en-IN')}\n`;
-  if (discount > 0) msg += `*Discount / Concession:* -₹${discount.toLocaleString('en-IN')}\n`;
+  if (discount > 0) msg += `*Discount / Adjustment:* -₹${discount.toLocaleString('en-IN')}\n`;
   msg += `*GRAND TOTAL: ₹${grandTotal.toLocaleString('en-IN')}*\n`;
-  if (advance > 0) msg += `*Advance Paid:* ₹${advance.toLocaleString('en-IN')}\n`;
-  msg += `*BALANCE DUE: ₹${balance.toLocaleString('en-IN')}*\n`;
   msg += `------------------------------------\n`;
-
-  if (contractorProfile.bank) {
-    msg += `💳 *Payment Details:* ${contractorProfile.bank}\n\n`;
-  }
 
   if (notes) {
     msg += `*Note:* ${notes}\n\n`;
@@ -514,9 +516,7 @@ function generatePDF() {
   });
 
   const discount = parseFloat(discountAmountInput.value) || 0;
-  const advance = parseFloat(advancePaidInput.value) || 0;
   const grandTotal = Math.max(0, subtotal - discount);
-  const balance = Math.max(0, grandTotal - advance);
 
   doc.autoTable({
     startY: y,
@@ -554,41 +554,16 @@ function generatePDF() {
   doc.text('Grand Total:', 140, finalY);
   doc.text(`INR ${grandTotal.toFixed(2)}`, 196, finalY, { align: 'right' });
 
-  if (advance > 0) {
-    finalY += 5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(80, 80, 80);
-    doc.text('Advance Received:', 140, finalY);
-    doc.text(`INR ${advance.toFixed(2)}`, 196, finalY, { align: 'right' });
-  }
-
-  finalY += 6;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(5, 150, 105);
-  doc.text('Balance Due:', 140, finalY);
-  doc.text(`INR ${balance.toFixed(2)}`, 196, finalY, { align: 'right' });
-
-  // Terms and Bank Details on left
+  // Terms and details
   finalY += 10;
   if (finalY > 250) {
     doc.addPage();
     finalY = 20;
   }
 
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(30, 41, 59);
-  if (contractorProfile.bank) {
-    doc.text('Bank / UPI Details:', 14, finalY);
-    doc.setFont('helvetica', 'normal');
-    doc.text(contractorProfile.bank, 14, finalY + 4);
-    finalY += 10;
-  }
-
   const terms = quoteTermsInput.value.trim();
   if (terms) {
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'bold');
     doc.text('Terms & Conditions:', 14, finalY);
     doc.setFont('helvetica', 'normal');
@@ -607,8 +582,8 @@ function getCurrentQuoteObject() {
     rows.push({
       name: row.querySelector('.input-item-name').value,
       unit: row.querySelector('.input-item-unit').value,
-      qty: parseFloat(row.querySelector('.input-item-qty').value) || 0,
-      rate: parseFloat(row.querySelector('.input-item-rate').value) || 0
+      qty: row.querySelector('.input-item-qty').value,
+      rate: row.querySelector('.input-item-rate').value
     });
   });
 
@@ -619,7 +594,6 @@ function getCurrentQuoteObject() {
     clientPhone: clientPhoneInput.value,
     siteLocation: siteLocationInput.value,
     discount: discountAmountInput.value,
-    advance: advancePaidInput.value,
     notes: quoteNotesInput.value,
     terms: quoteTermsInput.value,
     items: rows,
@@ -661,8 +635,7 @@ function restoreQuote(q) {
   clientNameInput.value = q.clientName || '';
   clientPhoneInput.value = q.clientPhone || '';
   siteLocationInput.value = q.siteLocation || '';
-  discountAmountInput.value = q.discount || 0;
-  advancePaidInput.value = q.advance || 0;
+  discountAmountInput.value = q.discount || '';
   if (q.notes !== undefined) quoteNotesInput.value = q.notes;
   if (q.terms !== undefined) quoteTermsInput.value = q.terms;
 
@@ -670,7 +643,7 @@ function restoreQuote(q) {
   if (q.items && q.items.length) {
     q.items.forEach(it => addItemRow(it.name, it.qty, it.rate, it.unit));
   } else {
-    addItemRow('', 1, 0, 'sq.ft');
+    addItemRow('', '', '', 'sq.ft');
   }
 }
 
@@ -725,15 +698,10 @@ function renderHistory() {
 
 function setupEventListeners() {
   btnAddRow.addEventListener('click', () => {
-    addItemRow('', 1, 0, 'sq.ft');
+    addItemRow('', '', '', 'sq.ft');
   });
 
   discountAmountInput.addEventListener('input', () => {
-    calculateTotals();
-    saveDraftDebounced();
-  });
-
-  advancePaidInput.addEventListener('input', () => {
     calculateTotals();
     saveDraftDebounced();
   });
@@ -777,7 +745,6 @@ function setupEventListeners() {
     document.getElementById('profPhone').value = contractorProfile.phone || '';
     document.getElementById('profAddress').value = contractorProfile.address || '';
     document.getElementById('profGst').value = contractorProfile.gst || '';
-    document.getElementById('profBank').value = contractorProfile.bank || '';
     profileModal.classList.remove('hidden');
   });
 

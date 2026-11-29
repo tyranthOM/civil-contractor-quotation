@@ -1,4 +1,4 @@
-const CACHE_NAME = 'civil-quote-v3';
+const CACHE_NAME = 'civil-quote-v4';
 const ASSETS = [
   './',
   './index.html',
