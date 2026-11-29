@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Civil Quotation Maker</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1976d2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Civil Quote">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <!-- jsPDF & html2canvas for PDF sharing/generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Header -->
+    <header class="top-nav">
+      <div class="header-left">
+        <button id="btnNew" class="icon-btn" title="New Quotation">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </button>
+        <span class="nav-title">Quotation / Sale</span>
+      </div>
+      <div class="header-right">
+        <button id="btnInstall" class="install-pill" style="display: none;">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+          Add to Home
+        </button>
+        <button id="btnHistory" class="icon-btn" title="Saved History">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Contractor / Business Profile Settings Bar -->
+    <div class="contractor-bar">
+      <div class="contractor-info">
+        <span id="displayContractorName" class="contractor-name">Samadhan Civil Contractors</span>
+        <span id="displayContractorPhone" class="contractor-phone">+91 98765 43210</span>
+      </div>
+      <button id="btnEditProfile" class="edit-link">Edit Profile</button>
+    </div>
+
+    <!-- Main Form Scrollable Area -->
+    <main class="content-body">
+      <!-- Quote Metadata Card -->
+      <div class="card meta-card">
+        <div class="meta-row">
+          <div class="meta-field">
+            <label>Quote / Ref No</label>
+            <input type="text" id="quoteNumber" value="QT-101">
+          </div>
+          <div class="meta-field">
+            <label>Date</label>
+            <input type="date" id="quoteDate">
+          </div>
+        </div>
+      </div>
+
+      <!-- Customer Info Card -->
+      <div class="card client-card">
+        <div class="input-floating">
+          <input type="text" id="clientName" placeholder=" " required>
+          <label for="clientName">Customer / Site Name *</label>
+        </div>
+        <div class="input-floating phone-group">
+          <span class="phone-prefix">+91</span>
+          <input type="tel" id="clientPhone" placeholder=" " maxlength="10" required>
+          <label for="clientPhone" class="phone-label">Client WhatsApp Number *</label>
+        </div>
+        <div class="input-floating">
+          <input type="text" id="siteLocation" placeholder=" ">
+          <label for="siteLocation">Site Address / Project Location</label>
+        </div>
+      </div>
+
+      <!-- Items Section -->
+      <div class="section-header">
+        <h3>Billed / Quoted Items</h3>
+        <span class="badge" id="itemCountBadge">0 items</span>
+      </div>
+
+      <!-- Grid Table of Items -->
+      <div class="table-container">
+        <table class="items-table" id="itemsTable">
+          <thead>
+            <tr>
+              <th class="th-name">Item / Work Description</th>
+              <th class="th-unit">Unit</th>
+              <th class="th-qty">Qty</th>
+              <th class="th-rate">Rate (₹)</th>
+              <th class="th-amount">Amount (₹)</th>
+              <th class="th-action"></th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody">
+            <!-- Dynamically populated rows -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Add Item Controls -->
+      <div class="add-controls">
+        <button id="btnAddRow" class="btn-outline">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          Add Item Row
+        </button>
+        <button id="btnQuickPresets" class="btn-preset">
+          ⚡ Quick Civil Presets
+        </button>
+      </div>
+
+      <!-- Preset Modal / Dropdown Quick Selection -->
+      <div id="presetDrawer" class="preset-drawer hidden">
+        <div class="preset-header">
+          <span>Common Civil & Renovation Items</span>
+          <button id="btnClosePresets" class="close-x">&times;</button>
+        </div>
+        <div class="preset-chips" id="presetChips">
+          <!-- Populated from preset list -->
+        </div>
+      </div>
+
+      <!-- Summary / Totals Card -->
+      <div class="card summary-card">
+        <div class="summary-line">
+          <span>Subtotal</span>
+          <span id="subTotalDisplay">₹ 0.00</span>
+        </div>
+        <div class="summary-line inline-discount">
+          <label for="discountAmount">Discount / Adjustment (₹)</label>
+          <input type="number" id="discountAmount" value="0" min="0" step="any">
+        </div>
+        <div class="summary-line inline-discount">
+          <label for="advancePaid">Advance / Received (₹)</label>
+          <input type="number" id="advancePaid" value="0" min="0" step="any">
+        </div>
+        <hr class="divider">
+        <div class="summary-line total-line">
+          <span class="grand-label">Grand Total</span>
+          <span class="grand-value" id="grandTotalDisplay">₹ 0.00</span>
+        </div>
+        <div class="summary-line balance-line">
+          <span>Balance Due</span>
+          <span class="balance-value" id="balanceDisplay">₹ 0.00</span>
+        </div>
+      </div>
+
+      <!-- Notes & Terms -->
+      <div class="card notes-card">
+        <div class="input-floating">
+          <textarea id="quoteNotes" rows="2" placeholder=" "></textarea>
+          <label for="quoteNotes">Remarks / Special Notes</label>
+        </div>
+        <div class="input-floating">
+          <textarea id="quoteTerms" rows="2" placeholder=" ">1. 50% advance along with work order.
+2. Material variation & extra work will be charged as per actuals.
+3. Quotation valid for 15 days.</textarea>
+          <label for="quoteTerms">Terms & Conditions</label>
+        </div>
+      </div>
+    </main>
+
+    <!-- Floating Action Footer (Sync & Send WhatsApp) -->
+    <footer class="bottom-bar">
+      <button id="btnSaveLocal" class="btn-secondary" title="Save draft locally">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+        Save
+      </button>
+
+      <button id="btnDownloadPDF" class="btn-pdf" title="Download clean PDF invoice">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+        PDF
+      </button>
+
+      <button id="btnSendWhatsApp" class="btn-whatsapp">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+          <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.196 8.196 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24m4.52 11.64c-.25-.13-1.47-.72-1.7-.81-.23-.08-.39-.13-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.13-1.06-.39-2.01-1.24-.74-.66-1.25-1.48-1.39-1.73-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43s-.56-1.34-.76-1.84c-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.22.25-.86.84-.86 2.05s.88 2.38 1 2.55c.13.17 1.73 2.65 4.2 3.71.59.25 1.05.4 1.41.52.59.19 1.13.16 1.56.1.47-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.12-.22-.19-.47-.32z"/>
+        </svg>
+        Send to WhatsApp
+      </button>
+    </footer>
+
+    <!-- Contractor Profile Modal -->
+    <div id="profileModal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Contractor / Business Profile</h3>
+          <button id="btnCloseProfile" class="close-x">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="input-floating">
+            <input type="text" id="profBusinessName" placeholder=" ">
+            <label for="profBusinessName">Firm / Contractor Name</label>
+          </div>
+          <div class="input-floating">
+            <input type="tel" id="profPhone" placeholder=" ">
+            <label for="profPhone">Your Phone Number</label>
+          </div>
+          <div class="input-floating">
+            <input type="text" id="profAddress" placeholder=" ">
+            <label for="profAddress">Office Address / City</label>
+          </div>
+          <div class="input-floating">
+            <input type="text" id="profGst" placeholder=" ">
+            <label for="profGst">GSTIN / Registration (Optional)</label>
+          </div>
+          <div class="input-floating">
+            <input type="text" id="profBank" placeholder=" ">
+            <label for="profBank">UPI ID / Bank Account Details</label>
+          </div>
+          <button id="btnSaveProfile" class="btn-primary full-width">Save Profile</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Drawer -->
+    <div id="historyModal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>Previous Quotations</h3>
+          <button id="btnCloseHistory" class="close-x">&times;</button>
+        </div>
+        <div class="modal-body" id="historyList">
+          <!-- List of saved quotations -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
