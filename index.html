@@ -121,8 +121,15 @@
           <span id="subTotalDisplay">₹ 0.00</span>
         </div>
         <div class="summary-line inline-discount">
-          <label for="discountAmount">Discount / Adjustment (₹)</label>
-          <input type="number" id="discountAmount" placeholder="0" min="0" step="any">
+          <label for="discountPercent">Discount (%)</label>
+          <div class="discount-input-wrapper">
+            <input type="number" id="discountPercent" placeholder="0" min="0" max="100" step="any">
+            <span class="pct-symbol">%</span>
+          </div>
+        </div>
+        <div class="summary-line discount-val-row" id="discountAmountRow" style="display: none;">
+          <span class="text-muted">Discount Amount</span>
+          <span id="discountAmountDisplay" style="color: #ef4444; font-weight: 600;">- ₹ 0.00</span>
         </div>
         <hr class="divider">
         <div class="summary-line total-line">

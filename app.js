@@ -69,7 +69,9 @@ const itemsBody = document.getElementById('itemsBody');
 const btnAddRow = document.getElementById('btnAddRow');
 const subTotalDisplay = document.getElementById('subTotalDisplay');
 const grandTotalDisplay = document.getElementById('grandTotalDisplay');
-const discountAmountInput = document.getElementById('discountAmount');
+const discountPercentInput = document.getElementById('discountPercent');
+const discountAmountRow = document.getElementById('discountAmountRow');
+const discountAmountDisplay = document.getElementById('discountAmountDisplay');
 const itemCountBadge = document.getElementById('itemCountBadge');
 
 const clientNameInput = document.getElementById('clientName');
@@ -133,7 +135,7 @@ function initEmptyForm() {
   clientNameInput.value = '';
   clientPhoneInput.value = '';
   siteLocationInput.value = '';
-  discountAmountInput.value = '';
+  discountPercentInput.value = '';
   quoteTermsInput.value = DEFAULT_TERMS;
   itemsBody.innerHTML = '';
   // Start with 3 clean empty rows for quick entry without default numbers
@@ -340,12 +342,20 @@ function calculateTotals() {
     }
   });
 
-  const discount = parseFloat(discountAmountInput.value) || 0;
-  const grandTotal = Math.max(0, subtotal - discount);
+  const discountPercent = parseFloat(discountPercentInput.value) || 0;
+  const discountAmount = discountPercent > 0 ? (subtotal * discountPercent) / 100 : 0;
+  const grandTotal = Math.max(0, subtotal - discountAmount);
 
   subTotalDisplay.textContent = formatINR(subtotal);
   grandTotalDisplay.textContent = formatINR(grandTotal);
   itemCountBadge.textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
+
+  if (discountPercent > 0) {
+    discountAmountRow.style.display = 'flex';
+    discountAmountDisplay.textContent = `- ₹ ${discountAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${discountPercent}%)`;
+  } else {
+    discountAmountRow.style.display = 'none';
+  }
 }
 
 function formatINR(val) {
@@ -481,8 +491,9 @@ function createPDFDoc() {
     itemIndex++;
   });
 
-  const discount = parseFloat(discountAmountInput.value) || 0;
-  const grandTotal = Math.max(0, subtotal - discount);
+  const discountPercent = parseFloat(discountPercentInput.value) || 0;
+  const discountAmount = discountPercent > 0 ? (subtotal * discountPercent) / 100 : 0;
+  const grandTotal = Math.max(0, subtotal - discountAmount);
 
   doc.autoTable({
     startY: y,
@@ -507,16 +518,19 @@ function createPDFDoc() {
   doc.text('Subtotal:', 140, finalY);
   doc.text(`INR ${subtotal.toFixed(2)}`, 196, finalY, { align: 'right' });
 
-  if (discount > 0) {
+  // ONLY print discount if a discount percentage is actually given (> 0)
+  if (discountPercent > 0) {
     finalY += 5;
-    doc.text('Discount:', 140, finalY);
-    doc.text(`- INR ${discount.toFixed(2)}`, 196, finalY, { align: 'right' });
+    doc.setTextColor(220, 38, 38);
+    doc.text(`Discount (${discountPercent}%):`, 140, finalY);
+    doc.text(`- INR ${discountAmount.toFixed(2)}`, 196, finalY, { align: 'right' });
+    doc.setTextColor(30, 41, 59);
   }
 
   finalY += 6;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.setTextColor(25, 118, 210);
+  doc.setTextColor(135, 14, 25);
   doc.text('Grand Total:', 140, finalY);
   doc.text(`INR ${grandTotal.toFixed(2)}`, 196, finalY, { align: 'right' });
 
@@ -632,7 +646,7 @@ function getCurrentQuoteObject() {
     clientName: clientNameInput.value,
     clientPhone: clientPhoneInput.value,
     siteLocation: siteLocationInput.value,
-    discount: discountAmountInput.value,
+    discountPercent: discountPercentInput.value,
     notes: quoteNotesInput.value,
     terms: quoteTermsInput.value,
     items: rows,
@@ -674,7 +688,7 @@ function restoreQuote(q) {
   clientNameInput.value = q.clientName || '';
   clientPhoneInput.value = q.clientPhone || '';
   siteLocationInput.value = q.siteLocation || '';
-  discountAmountInput.value = q.discount || '';
+  discountPercentInput.value = q.discountPercent !== undefined ? q.discountPercent : (q.discount || '');
   if (q.notes !== undefined) quoteNotesInput.value = q.notes;
   if (q.terms !== undefined) quoteTermsInput.value = q.terms;
 
@@ -740,7 +754,7 @@ function setupEventListeners() {
     addItemRow('', '', '', 'sq.ft');
   });
 
-  discountAmountInput.addEventListener('input', () => {
+  discountPercentInput.addEventListener('input', () => {
     calculateTotals();
     saveDraftDebounced();
   });
