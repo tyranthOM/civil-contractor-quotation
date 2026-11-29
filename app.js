@@ -58,6 +58,7 @@ imgPreload.onload = () => {
 let contractorProfile = {
   name: 'Shree Interior Civil Contractor',
   phone: '8976676184',
+  email: 'shree.interior.pvt@gmail.com',
   address: 'Mumbai, Maharashtra',
   gst: '',
   bank: ''
@@ -150,10 +151,12 @@ function loadProfile() {
     try {
       const parsed = JSON.parse(saved);
       if (parsed.name && parsed.name !== 'Samadhan Civil Contractors') {
-        contractorProfile = parsed;
+        contractorProfile = Object.assign({}, contractorProfile, parsed);
+        contractorProfile.email = contractorProfile.email || 'shree.interior.pvt@gmail.com';
       } else {
         contractorProfile.name = 'Shree Interior Civil Contractor';
         contractorProfile.phone = '8976676184';
+        contractorProfile.email = 'shree.interior.pvt@gmail.com';
         contractorProfile.bank = '';
         localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
       }
@@ -161,17 +164,20 @@ function loadProfile() {
   } else {
     localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
   }
-  // Clear any existing bank / UPI from profile
   contractorProfile.bank = '';
+  contractorProfile.email = 'shree.interior.pvt@gmail.com';
   localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
 
   document.getElementById('displayContractorName').textContent = contractorProfile.name || 'Shree Interior Civil Contractor';
-  document.getElementById('displayContractorPhone').textContent = contractorProfile.phone ? `+91 ${contractorProfile.phone}` : '';
+  const phoneText = contractorProfile.phone ? `+91 ${contractorProfile.phone}` : '';
+  const emailText = contractorProfile.email ? ` • ${contractorProfile.email}` : '';
+  document.getElementById('displayContractorPhone').textContent = phoneText + emailText;
 }
 
 function saveProfileData() {
   contractorProfile.name = document.getElementById('profBusinessName').value.trim() || 'Shree Interior Civil Contractor';
   contractorProfile.phone = document.getElementById('profPhone').value.trim() || '8976676184';
+  contractorProfile.email = document.getElementById('profEmail').value.trim() || 'shree.interior.pvt@gmail.com';
   contractorProfile.address = document.getElementById('profAddress').value.trim();
   contractorProfile.gst = document.getElementById('profGst').value.trim();
   contractorProfile.bank = '';
@@ -367,34 +373,44 @@ function createPDFDoc() {
 
   // Header Banner with Theme Red Matching Shree Logo (#870e19)
   doc.setFillColor(135, 14, 25);
-  doc.rect(0, 0, 210, 28, 'F');
+  doc.rect(0, 0, 210, 30, 'F');
 
   // Embed logo image if loaded
   if (logoBase64) {
     try {
-      doc.addImage(logoBase64, 'JPEG', 14, 3, 38, 22);
+      doc.addImage(logoBase64, 'JPEG', 14, 3, 40, 24);
     } catch (e) {
       console.log('Error adding logo to PDF:', e);
     }
   }
 
-  doc.setFontSize(14);
+  doc.setFontSize(13);
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  const titleX = logoBase64 ? 56 : 14;
-  doc.text(contractorProfile.name.toUpperCase(), titleX, 15);
+  const titleX = logoBase64 ? 58 : 14;
+  doc.text(contractorProfile.name.toUpperCase(), titleX, 13);
 
-  doc.setFontSize(9);
+  // Right side: ONLY "QUOTATION"
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text('QUOTATION', 196, 13, { align: 'right' });
+
+  // Phone and Email under company name in banner
+  doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
-  doc.text('CIVIL ESTIMATE / QUOTATION', 196, 15, { align: 'right' });
-  doc.text(`+91 ${contractorProfile.phone || '8976676184'}`, titleX, 22);
+  doc.text(`+91 ${contractorProfile.phone || '8976676184'}`, titleX, 19);
+  doc.text(`Email: ${contractorProfile.email || 'shree.interior.pvt@gmail.com'}`, titleX, 25);
 
-  // Contractor details
-  doc.setFontSize(9);
+  // Contractor details below banner
+  doc.setFontSize(8.5);
   doc.setTextColor(100, 100, 100);
-  let y = 34;
+  let y = 35;
   if (contractorProfile.address) {
     doc.text(contractorProfile.address, 14, y);
+    y += 5;
+  }
+  if (contractorProfile.gst) {
+    doc.text(`GST: ${contractorProfile.gst}`, 14, y);
     y += 5;
   }
   if (contractorProfile.phone) {
@@ -758,6 +774,9 @@ function setupEventListeners() {
   btnEditProfile.addEventListener('click', () => {
     document.getElementById('profBusinessName').value = contractorProfile.name || '';
     document.getElementById('profPhone').value = contractorProfile.phone || '';
+    if (document.getElementById('profEmail')) {
+      document.getElementById('profEmail').value = contractorProfile.email || 'shree.interior.pvt@gmail.com';
+    }
     document.getElementById('profAddress').value = contractorProfile.address || '';
     document.getElementById('profGst').value = contractorProfile.gst || '';
     profileModal.classList.remove('hidden');
