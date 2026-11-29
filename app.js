@@ -57,11 +57,11 @@ const PRESET_ITEMS = [
 
 // Profile storage
 let contractorProfile = {
-  name: 'Samadhan Civil Contractors',
-  phone: '9876543210',
+  name: 'Shree Interior Civil Contractor',
+  phone: '8976676184',
   address: 'Mumbai, Maharashtra',
   gst: '',
-  bank: 'UPI: 9876543210@upi'
+  bank: 'UPI: 8976676184@upi'
 };
 
 // DOM Elements
@@ -138,10 +138,20 @@ function loadProfile() {
   const saved = localStorage.getItem('civil_contractor_profile');
   if (saved) {
     try {
-      contractorProfile = JSON.parse(saved);
+      const parsed = JSON.parse(saved);
+      if (parsed.name && parsed.name !== 'Samadhan Civil Contractors') {
+        contractorProfile = parsed;
+      } else {
+        contractorProfile.name = 'Shree Interior Civil Contractor';
+        contractorProfile.phone = '8976676184';
+        contractorProfile.bank = 'UPI: 8976676184@upi';
+        localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
+      }
     } catch (e) {}
+  } else {
+    localStorage.setItem('civil_contractor_profile', JSON.stringify(contractorProfile));
   }
-  document.getElementById('displayContractorName').textContent = contractorProfile.name || 'Civil Contractor';
+  document.getElementById('displayContractorName').textContent = contractorProfile.name || 'Shree Interior Civil Contractor';
   document.getElementById('displayContractorPhone').textContent = contractorProfile.phone ? `+91 ${contractorProfile.phone}` : '';
 }
 
