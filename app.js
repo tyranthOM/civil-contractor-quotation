@@ -335,103 +335,10 @@ function escapeHtml(text) {
   });
 }
 
-// WhatsApp Integration
-function prepareWhatsAppMessage() {
-  const clientName = clientNameInput.value.trim() || 'Client';
-  const siteLocation = siteLocationInput.value.trim();
-  const quoteNo = quoteNumberInput.value.trim() || 'QT';
-  const quoteDate = quoteDateInput.value;
-
-  const rows = itemsBody.querySelectorAll('tr.item-row');
-  let itemsText = '';
-  let subtotal = 0;
-  let validItemIndex = 1;
-
-  rows.forEach((row) => {
-    const name = row.querySelector('.input-item-name').value.trim();
-    const unit = row.querySelector('.input-item-unit').value;
-    const qty = parseFloat(row.querySelector('.input-item-qty').value) || 0;
-    const rate = parseFloat(row.querySelector('.input-item-rate').value) || 0;
-    const amount = qty * rate;
-
-    // Skip empty rows without name and zero amount
-    if (!name && amount === 0) return;
-
-    subtotal += amount;
-    const displayName = name || `Item ${validItemIndex}`;
-    itemsText += `${validItemIndex}. *${displayName}*\n   ${qty || 1} ${unit} × ₹${rate} = *₹${amount.toLocaleString('en-IN')}*\n`;
-    validItemIndex++;
-  });
-
-  const discount = parseFloat(discountAmountInput.value) || 0;
-  const grandTotal = Math.max(0, subtotal - discount);
-  const notes = quoteNotesInput.value.trim();
-  const terms = quoteTermsInput.value.trim();
-
-  let msg = `*📋 CIVIL WORK QUOTATION*\n`;
-  msg += `*${contractorProfile.name}*\n`;
-  if (contractorProfile.phone) msg += `📞 Contact: +91 ${contractorProfile.phone}\n`;
-  msg += `------------------------------------\n`;
-  msg += `*Quote Ref:* ${quoteNo}\n`;
-  msg += `*Date:* ${quoteDate}\n`;
-  msg += `*Client Name:* ${clientName}\n`;
-  if (siteLocation) msg += `*Site:* ${siteLocation}\n`;
-  msg += `------------------------------------\n`;
-  msg += `*BILLED / ESTIMATED ITEMS:*\n\n`;
-  msg += itemsText || `(No items entered)\n`;
-  msg += `------------------------------------\n`;
-  msg += `*Subtotal:* ₹${subtotal.toLocaleString('en-IN')}\n`;
-  if (discount > 0) msg += `*Discount / Adjustment:* -₹${discount.toLocaleString('en-IN')}\n`;
-  msg += `*GRAND TOTAL: ₹${grandTotal.toLocaleString('en-IN')}*\n`;
-  msg += `------------------------------------\n`;
-
-  if (notes) {
-    msg += `*Note:* ${notes}\n\n`;
-  }
-
-  if (terms) {
-    msg += `*Terms & Conditions:*\n${terms}\n\n`;
-  }
-
-  msg += `_Thank you for your business!_`;
-  return msg;
-}
-
-function sendToWhatsApp() {
-  const clientName = clientNameInput.value.trim();
-  const rawPhone = clientPhoneInput.value.trim().replace(/\D/g, '');
-
-  if (!clientName) {
-    showToast('Please enter Customer / Site name');
-    clientNameInput.focus();
-    return;
-  }
-
-  if (!rawPhone || rawPhone.length < 10) {
-    showToast('Please enter valid 10-digit mobile number');
-    clientPhoneInput.focus();
-    return;
-  }
-
-  const phoneWithCode = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
-  const message = prepareWhatsAppMessage();
-  const encodedMsg = encodeURIComponent(message);
-
-  // Auto save to history
-  saveToHistory();
-
-  // Open WhatsApp via direct API URL (works on mobile app or web)
-  const waUrl = `https://api.whatsapp.com/send?phone=${phoneWithCode}&text=${encodedMsg}`;
-  window.open(waUrl, '_blank');
-}
-
-// PDF Generation using jsPDF
-function generatePDF() {
+// PDF Document Generator Helper
+function createPDFDoc() {
   const { jsPDF } = window.jspdf;
-  if (!jsPDF) {
-    showToast('PDF library loading... please retry in a second');
-    return;
-  }
+  if (!jsPDF) return null;
 
   const doc = new jsPDF();
   const clientName = clientNameInput.value.trim() || 'Customer';
@@ -481,7 +388,9 @@ function generatePDF() {
   doc.text(`Client: ${clientName}`, 18, y + 7);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
-  doc.text(`Phone: +91 ${phone}`, 18, y + 13);
+  if (phone) {
+    doc.text(`Phone: +91 ${phone}`, 18, y + 13);
+  }
   if (siteLocation) {
     doc.text(`Site: ${siteLocation}`, 18, y + 18);
   }
@@ -497,22 +406,26 @@ function generatePDF() {
   const rows = itemsBody.querySelectorAll('tr.item-row');
   const tableData = [];
   let subtotal = 0;
+  let itemIndex = 1;
 
-  rows.forEach((row, i) => {
-    const name = row.querySelector('.input-item-name').value.trim() || `Item ${i + 1}`;
+  rows.forEach((row) => {
+    const name = row.querySelector('.input-item-name').value.trim();
     const unit = row.querySelector('.input-item-unit').value;
     const qty = parseFloat(row.querySelector('.input-item-qty').value) || 0;
     const rate = parseFloat(row.querySelector('.input-item-rate').value) || 0;
     const amt = qty * rate;
-    subtotal += amt;
 
+    if (!name && amt === 0) return;
+
+    subtotal += amt;
     tableData.push([
-      i + 1,
-      name,
-      `${qty} ${unit}`,
-      rate.toFixed(2),
+      itemIndex,
+      name || `Item ${itemIndex}`,
+      `${qty || 1} ${unit}`,
+      rate ? rate.toFixed(2) : '0.00',
       amt.toFixed(2)
     ]);
+    itemIndex++;
   });
 
   const discount = parseFloat(discountAmountInput.value) || 0;
@@ -521,7 +434,7 @@ function generatePDF() {
   doc.autoTable({
     startY: y,
     head: [['#', 'Item / Work Description', 'Qty & Unit', 'Rate (INR)', 'Amount (INR)']],
-    body: tableData,
+    body: tableData.length ? tableData : [['1', 'General Work', '1 ls', '0.00', '0.00']],
     theme: 'grid',
     headStyles: { fillColor: [241, 245, 249], textColor: [51, 65, 85], fontStyle: 'bold' },
     columnStyles: {
@@ -571,8 +484,81 @@ function generatePDF() {
     doc.text(splitTerms, 14, finalY + 4);
   }
 
-  doc.save(`${quoteNo}_${clientName.replace(/\s+/g, '_')}.pdf`);
+  return { doc, filename: `${quoteNo}_${clientName.replace(/\s+/g, '_')}.pdf` };
+}
+
+// Download PDF button handler
+function generatePDF() {
+  const result = createPDFDoc();
+  if (!result) {
+    showToast('PDF library loading... please retry in a second');
+    return;
+  }
+  result.doc.save(result.filename);
   showToast('PDF downloaded!');
+}
+
+// WhatsApp Integration - Share PDF file directly
+async function sendToWhatsApp() {
+  const clientName = clientNameInput.value.trim();
+  const rawPhone = clientPhoneInput.value.trim().replace(/\D/g, '');
+
+  if (!clientName) {
+    showToast('Please enter Customer / Site name');
+    clientNameInput.focus();
+    return;
+  }
+
+  const pdfResult = createPDFDoc();
+  if (!pdfResult) {
+    showToast('Error generating PDF. Please retry.');
+    return;
+  }
+
+  // Auto save to history
+  saveToHistory();
+
+  const pdfBlob = pdfResult.doc.output('blob');
+  const pdfFile = new File([pdfBlob], pdfResult.filename, { type: 'application/pdf' });
+
+  const shareText = `Quotation from ${contractorProfile.name} for ${clientName}`;
+
+  // Try Native Web Share API with PDF file attachment (mobile Chrome, Safari, Android, iPhone)
+  if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+    try {
+      await navigator.share({
+        files: [pdfFile],
+        title: `Quotation - ${contractorProfile.name}`,
+        text: shareText
+      });
+      showToast('Shared quotation PDF via WhatsApp / Apps!');
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        // User cancelled share dialog
+        return;
+      }
+      console.log('Share API error fallback:', err);
+    }
+  }
+
+  // Fallback for desktop browsers / platforms where direct file sharing is restricted by browser security:
+  // 1. Download the PDF directly so the contractor has it ready
+  pdfResult.doc.save(pdfResult.filename);
+
+  // 2. Open WhatsApp chat with that client and notify the contractor to attach the downloaded PDF
+  if (rawPhone && rawPhone.length >= 10) {
+    const phoneWithCode = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+    const msg = encodeURIComponent(`*${contractorProfile.name}*\nHello ${clientName}, please find the attached civil quotation PDF document.`);
+    const waUrl = `https://api.whatsapp.com/send?phone=${phoneWithCode}&text=${msg}`;
+    showToast('PDF downloaded! Opening WhatsApp to attach file...');
+    setTimeout(() => {
+      window.open(waUrl, '_blank');
+    }, 400);
+  } else {
+    showToast('PDF downloaded! Select contact in WhatsApp to send.');
+    window.open('https://api.whatsapp.com/', '_blank');
+  }
 }
 
 // Storage and History
