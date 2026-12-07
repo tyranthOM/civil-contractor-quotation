@@ -86,7 +86,20 @@ const btnSendWhatsApp = document.getElementById('btnSendWhatsApp');
 const btnDownloadPDF = document.getElementById('btnDownloadPDF');
 const btnSaveLocal = document.getElementById('btnSaveLocal');
 const btnNew = document.getElementById('btnNew');
-const btnHistory = document.getElementById('btnHistory');
+const btnBackHome = document.getElementById('btnBackHome');
+const navTitle = document.getElementById('navTitle');
+
+const homeScreen = document.getElementById('homeScreen');
+const editorScreen = document.getElementById('editorScreen');
+const btnMakeNewQuote = document.getElementById('btnMakeNewQuote');
+const homeQuotesList = document.getElementById('homeQuotesList');
+const homeQuoteCount = document.getElementById('homeQuoteCount');
+const searchQuotesInput = document.getElementById('searchQuotes');
+const draftBanner = document.getElementById('draftBanner');
+const draftBannerText = document.getElementById('draftBannerText');
+const btnResumeDraft = document.getElementById('btnResumeDraft');
+const btnDiscardDraft = document.getElementById('btnDiscardDraft');
+
 const historyModal = document.getElementById('historyModal');
 const btnCloseHistory = document.getElementById('btnCloseHistory');
 const historyList = document.getElementById('historyList');
@@ -103,38 +116,94 @@ const DEFAULT_TERMS = `1. Quotation valid for 30 days from date of issue.
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
   loadProfile();
-  initDateAndNumber();
+  setupEventListeners();
 
-  // Load saved draft if exists, else start with empty fresh rows
+  // Clean up old sample draft if present
   const savedState = localStorage.getItem('last_draft_quote');
   if (savedState) {
     try {
       const parsed = JSON.parse(savedState);
-      // If old draft had sample data like "B 01 Vastu Vihar" or old 15 days terms, refresh terms
       if (parsed.clientName === 'B 01 Vastu Vihar') {
         localStorage.removeItem('last_draft_quote');
-        initEmptyForm();
-      } else {
-        restoreQuote(parsed);
-        if (!parsed.terms || parsed.terms.includes('15 days') || !parsed.terms.includes('50-30-20')) {
-          quoteTermsInput.value = DEFAULT_TERMS;
-        }
       }
-    } catch (e) {
-      initEmptyForm();
-    }
-  } else {
-    initEmptyForm();
+    } catch (e) {}
   }
 
-  setupEventListeners();
-  calculateTotals();
+  // Always start on the Startup / Home Screen showing all previous quotations
+  showHomeScreen();
 });
+
+function showHomeScreen() {
+  homeScreen.classList.remove('hidden');
+  editorScreen.classList.add('hidden');
+  btnBackHome.classList.add('hidden');
+  btnNew.classList.add('hidden');
+  navTitle.textContent = 'Quotations';
+  renderHomeQuotes();
+  updateDraftBanner();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function showEditorScreen(title = 'Quotation') {
+  homeScreen.classList.add('hidden');
+  editorScreen.classList.remove('hidden');
+  btnBackHome.classList.remove('hidden');
+  btnNew.classList.remove('hidden');
+  navTitle.textContent = title;
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function startNewQuotation() {
+  initEmptyForm();
+  quoteNumberInput.value = '';
+  quoteDateInput.value = '';
+  initDateAndNumber();
+  calculateTotals();
+  localStorage.removeItem('last_draft_quote');
+  showEditorScreen('New Quotation');
+  setTimeout(() => clientNameInput.focus(), 100);
+}
+
+function hasQuoteContent(q) {
+  if (!q) return false;
+  if ((q.clientName || '').trim() || (q.clientPhone || '').trim() || (q.siteLocation || '').trim()) {
+    return true;
+  }
+  return (q.items || []).some(it => (it.name || '').trim() || (parseFloat(it.qty) || 0) > 0 || (parseFloat(it.rate) || 0) > 0);
+}
+
+function updateDraftBanner() {
+  const savedState = localStorage.getItem('last_draft_quote');
+  if (!savedState) {
+    draftBanner.classList.add('hidden');
+    return;
+  }
+  try {
+    const draft = JSON.parse(savedState);
+    if (!hasQuoteContent(draft)) {
+      draftBanner.classList.add('hidden');
+      return;
+    }
+    const history = getQuoteHistory();
+    const existing = history.find(h => String(h.id) === String(draft.id));
+    // Hide banner if draft matches what's already saved in history
+    if (existing && JSON.stringify({ ...existing, timestamp: '' }) === JSON.stringify({ ...draft, timestamp: '' })) {
+      draftBanner.classList.add('hidden');
+      return;
+    }
+    const label = (draft.clientName || '').trim() || draft.id || 'Untitled Quote';
+    draftBannerText.textContent = `${label} (${draft.id || 'Draft'})`;
+    draftBanner.classList.remove('hidden');
+  } catch (e) {
+    draftBanner.classList.add('hidden');
+  }
+}
 
 function initEmptyForm() {
   clientNameInput.value = '';
   clientPhoneInput.value = '';
   siteLocationInput.value = '';
+  quoteNotesInput.value = '';
   discountPercentInput.value = '';
   quoteTermsInput.value = DEFAULT_TERMS;
   itemsBody.innerHTML = '';
@@ -629,6 +698,36 @@ async function sendToWhatsApp() {
 }
 
 // Storage and History
+function getQuoteHistory() {
+  try {
+    return JSON.parse(localStorage.getItem('quote_history') || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function computeQuoteSummary(item) {
+  let subtotal = 0;
+  let validCount = 0;
+  (item.items || []).forEach(it => {
+    const qty = parseFloat(it.qty) || 0;
+    const rate = parseFloat(it.rate) || 0;
+    const amt = qty * rate;
+    subtotal += amt;
+    if ((it.name || '').trim() || qty > 0 || rate > 0) {
+      validCount++;
+    }
+  });
+  const pct = parseFloat(item.discountPercent);
+  let total = subtotal;
+  if (!isNaN(pct) && pct > 0) {
+    total = Math.max(0, subtotal - (subtotal * pct) / 100);
+  } else if (item.discount) {
+    total = Math.max(0, subtotal - (parseFloat(item.discount) || 0));
+  }
+  return { subtotal, total, validCount };
+}
+
 function getCurrentQuoteObject() {
   const rows = [];
   itemsBody.querySelectorAll('tr.item-row').forEach(row => {
@@ -664,21 +763,19 @@ function saveDraftDebounced() {
 
 function saveToHistory() {
   const quote = getCurrentQuoteObject();
-  let history = [];
-  try {
-    history = JSON.parse(localStorage.getItem('quote_history') || '[]');
-  } catch (e) {}
+  let history = getQuoteHistory();
 
   // Check if exists, update or prepend
-  const existingIdx = history.findIndex(h => h.id === quote.id);
+  const existingIdx = history.findIndex(h => String(h.id) === String(quote.id));
   if (existingIdx >= 0) {
     history[existingIdx] = quote;
   } else {
     history.unshift(quote);
   }
 
-  if (history.length > 30) history = history.slice(0, 30);
+  if (history.length > 50) history = history.slice(0, 50);
   localStorage.setItem('quote_history', JSON.stringify(history));
+  localStorage.setItem('last_draft_quote', JSON.stringify(quote));
 }
 
 function restoreQuote(q) {
@@ -689,8 +786,8 @@ function restoreQuote(q) {
   clientPhoneInput.value = q.clientPhone || '';
   siteLocationInput.value = q.siteLocation || '';
   discountPercentInput.value = q.discountPercent !== undefined ? q.discountPercent : (q.discount || '');
-  if (q.notes !== undefined) quoteNotesInput.value = q.notes;
-  if (q.terms !== undefined) quoteTermsInput.value = q.terms;
+  quoteNotesInput.value = q.notes !== undefined ? q.notes : '';
+  quoteTermsInput.value = q.terms !== undefined ? q.terms : DEFAULT_TERMS;
 
   itemsBody.innerHTML = '';
   if (q.items && q.items.length) {
@@ -700,11 +797,108 @@ function restoreQuote(q) {
   }
 }
 
+function openQuoteInEditor(item) {
+  restoreQuote(item);
+  calculateTotals();
+  showEditorScreen(item.id ? `Edit ${item.id}` : 'Edit Quotation');
+}
+
+function renderHomeQuotes() {
+  const history = getQuoteHistory();
+  const query = (searchQuotesInput?.value || '').trim().toLowerCase();
+
+  const filtered = history.filter(item => {
+    if (!query) return true;
+    const hay = `${item.clientName || ''} ${item.clientPhone || ''} ${item.id || ''} ${item.siteLocation || ''}`.toLowerCase();
+    return hay.includes(query);
+  });
+
+  homeQuoteCount.textContent = `${history.length} saved`;
+  homeQuotesList.innerHTML = '';
+
+  if (!history.length) {
+    homeQuotesList.innerHTML = `
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+        <h4>No previous quotations yet</h4>
+        <p>Tap "Make New Quotation" above to create your first estimate.</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (!filtered.length) {
+    homeQuotesList.innerHTML = `
+      <div class="empty-state">
+        <h4>No matching quotations</h4>
+        <p>Try a different client name, phone number, or quote number.</p>
+      </div>
+    `;
+    return;
+  }
+
+  filtered.forEach(item => {
+    const { total, validCount } = computeQuoteSummary(item);
+    const subInfo = [item.clientPhone ? `+91 ${item.clientPhone}` : '', item.siteLocation || ''].filter(Boolean).join(' • ');
+
+    const card = document.createElement('div');
+    card.className = 'quote-card';
+    card.innerHTML = `
+      <div class="quote-card-main">
+        <div class="quote-card-left">
+          <span class="quote-card-client">${escapeHtml((item.clientName || '').trim() || 'Untitled Client')}</span>
+          <span class="quote-card-meta">${escapeHtml(String(item.id || 'QT'))} • ${escapeHtml(item.date || 'No date')}</span>
+          ${subInfo ? `<span class="quote-card-sub">${escapeHtml(subInfo)}</span>` : ''}
+        </div>
+        <div class="quote-card-right">
+          <div class="quote-card-total">₹ ${total.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</div>
+          <div class="quote-card-items-count">${validCount} ${validCount === 1 ? 'item' : 'items'}</div>
+        </div>
+      </div>
+      <div class="quote-card-actions">
+        <button type="button" class="btn-card-action btn-card-open">Edit</button>
+        <button type="button" class="btn-card-action btn-card-pdf">PDF</button>
+        <button type="button" class="btn-card-action btn-card-wa">WhatsApp</button>
+        <button type="button" class="btn-card-action btn-card-del" title="Delete Quotation">Delete</button>
+      </div>
+    `;
+
+    card.querySelector('.quote-card-main').addEventListener('click', () => {
+      openQuoteInEditor(item);
+    });
+
+    card.querySelector('.btn-card-open').addEventListener('click', () => {
+      openQuoteInEditor(item);
+    });
+
+    card.querySelector('.btn-card-pdf').addEventListener('click', () => {
+      restoreQuote(item);
+      calculateTotals();
+      generatePDF();
+    });
+
+    card.querySelector('.btn-card-wa').addEventListener('click', () => {
+      restoreQuote(item);
+      calculateTotals();
+      sendToWhatsApp();
+    });
+
+    card.querySelector('.btn-card-del').addEventListener('click', () => {
+      if (confirm(`Delete quotation ${item.id} for "${item.clientName || 'Untitled'}"?`)) {
+        const updated = getQuoteHistory().filter(h => String(h.id) !== String(item.id));
+        localStorage.setItem('quote_history', JSON.stringify(updated));
+        renderHomeQuotes();
+        updateDraftBanner();
+        showToast('Quotation deleted');
+      }
+    });
+
+    homeQuotesList.appendChild(card);
+  });
+}
+
 function renderHistory() {
-  let history = [];
-  try {
-    history = JSON.parse(localStorage.getItem('quote_history') || '[]');
-  } catch (e) {}
+  const history = getQuoteHistory();
 
   historyList.innerHTML = '';
   if (!history.length) {
@@ -713,21 +907,19 @@ function renderHistory() {
   }
 
   history.forEach(item => {
-    let total = 0;
-    (item.items || []).forEach(it => { total += (it.qty * it.rate); });
-    total = Math.max(0, total - (parseFloat(item.discount) || 0));
+    const { total } = computeQuoteSummary(item);
 
     const div = document.createElement('div');
     div.className = 'history-item';
     div.innerHTML = `
       <div class="hist-info">
         <span class="hist-client">${escapeHtml(item.clientName || 'Untitled')}</span>
-        <span class="hist-meta">${item.id} • ${item.date}</span>
+        <span class="hist-meta">${escapeHtml(String(item.id))} • ${escapeHtml(item.date || '')}</span>
         <span class="hist-total">₹ ${total.toLocaleString('en-IN')}</span>
       </div>
       <div class="hist-actions">
-        <button class="btn-hist-load" data-id="${item.id}">Load</button>
-        <button class="btn-hist-del" data-id="${item.id}">Delete</button>
+        <button class="btn-hist-load" data-id="${escapeHtml(String(item.id))}">Load</button>
+        <button class="btn-hist-del" data-id="${escapeHtml(String(item.id))}">Delete</button>
       </div>
     `;
 
@@ -739,9 +931,10 @@ function renderHistory() {
     });
 
     div.querySelector('.btn-hist-del').addEventListener('click', () => {
-      let filtered = history.filter(h => h.id !== item.id);
+      const filtered = getQuoteHistory().filter(h => String(h.id) !== String(item.id));
       localStorage.setItem('quote_history', JSON.stringify(filtered));
       renderHistory();
+      renderHomeQuotes();
       showToast('Deleted from history');
     });
 
@@ -750,6 +943,35 @@ function renderHistory() {
 }
 
 function setupEventListeners() {
+  btnMakeNewQuote?.addEventListener('click', startNewQuotation);
+
+  searchQuotesInput?.addEventListener('input', renderHomeQuotes);
+
+  btnResumeDraft?.addEventListener('click', () => {
+    const savedState = localStorage.getItem('last_draft_quote');
+    if (savedState) {
+      try {
+        const draft = JSON.parse(savedState);
+        openQuoteInEditor(draft);
+        showToast('Resumed draft');
+      } catch (e) {}
+    }
+  });
+
+  btnDiscardDraft?.addEventListener('click', () => {
+    localStorage.removeItem('last_draft_quote');
+    updateDraftBanner();
+    showToast('Draft discarded');
+  });
+
+  btnBackHome?.addEventListener('click', () => {
+    const current = getCurrentQuoteObject();
+    if (hasQuoteContent(current)) {
+      saveToHistory();
+    }
+    showHomeScreen();
+  });
+
   btnAddRow.addEventListener('click', () => {
     addItemRow('', '', '', 'sq.ft');
   });
@@ -773,23 +995,16 @@ function setupEventListeners() {
   });
 
   btnNew.addEventListener('click', () => {
-    if (confirm('Start a new quotation? Current draft is saved.')) {
-      saveToHistory();
-      initEmptyForm();
-      initDateAndNumber();
-      const randomNum = Math.floor(1000 + Math.random() * 9000);
-      quoteNumberInput.value = `QT-${randomNum}`;
-      calculateTotals();
+    if (confirm('Start a new quotation? Current quotation will be saved.')) {
+      if (hasQuoteContent(getCurrentQuoteObject())) {
+        saveToHistory();
+      }
+      startNewQuotation();
       showToast('New blank quotation created');
     }
   });
 
-  btnHistory.addEventListener('click', () => {
-    renderHistory();
-    historyModal.classList.remove('hidden');
-  });
-
-  btnCloseHistory.addEventListener('click', () => {
+  btnCloseHistory?.addEventListener('click', () => {
     historyModal.classList.add('hidden');
   });
 
